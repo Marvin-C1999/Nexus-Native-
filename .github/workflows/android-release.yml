@@ -53,7 +53,7 @@ jobs:
 
           SDKMANAGER="$ANDROID_SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
           (yes || true) | "$SDKMANAGER" --licenses > /dev/null
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
 
       - name: Setup Gradle 8.10.2
         uses: gradle/actions/setup-gradle@v4
@@ -138,6 +138,17 @@ jobs:
         run: |
           cd android
           ./gradlew clean assembleRelease bundleRelease --max-workers=4 --no-daemon --stacktrace
+
+      - name: Verify Signed Release APK (v1 + v2 Signatures)
+        run: |
+          APKSIGNER="$(find ${ANDROID_HOME}/build-tools -name apksigner | sort -V | tail -n 1)"
+          APK_FILE="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          echo "Verifying APK: $APK_FILE"
+          ls -lh "$APK_FILE"
+          VERIFY_OUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_FILE")"
+          echo "$VERIFY_OUT"
+          echo "$VERIFY_OUT" | grep -q "Verified using v1 scheme (JAR signing): true"
+          echo "$VERIFY_OUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
 
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
