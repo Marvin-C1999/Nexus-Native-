@@ -10,3 +10,4 @@ ios/*.xcodeproj/
 ios/*.xcworkspace/
 *.log
 .DS_Store
+!android/app/google-services.json

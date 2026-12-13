@@ -111,7 +111,7 @@ jobs:
               `<resources>\n    <string name="app_name">${appName}</string>\n</resources>\n`);
           '
 
-      - name: Decode Firebase google-services.json (if secret provided)
+      - name: Ensure Firebase google-services.json for Gradle
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           INPUT_APP_ID: ${{ inputs.application_id }}
@@ -122,11 +122,28 @@ jobs:
             node -e '
               const fs = require("fs");
               const p = "android/app/google-services.json";
-              const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
+              const appId = process.env.INPUT_APP_ID || "com.nexusnative.app";
+              const cfg = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : {
+                project_info: {
+                  project_number: "214808449258",
+                  project_id: "celestial-nuance-pg33w",
+                  storage_bucket: "celestial-nuance-pg33w.firebasestorage.app"
+                },
+                client: [{
+                  client_info: {
+                    mobilesdk_app_id: "1:214808449258:android:1a2b3c4d5e6f7a8b9c0d1e",
+                    android_client_info: { package_name: appId }
+                  },
+                  oauth_client: [],
+                  api_key: [{ current_key: "ci-placeholder-api-key" }],
+                  services: { appinvite_service: { other_platform_oauth_client: [] } }
+                }],
+                configuration_version: "1"
+              };
               if (cfg.client?.[0]?.client_info?.android_client_info) {
-                cfg.client[0].client_info.android_client_info.package_name = process.env.INPUT_APP_ID;
-                fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
+                cfg.client[0].client_info.android_client_info.package_name = appId;
               }
+              fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
             '
           fi
 

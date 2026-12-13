@@ -77,11 +77,34 @@ jobs:
           echo "has_keystore=$([ -n "$ANDROID_KEYSTORE_BASE64" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "has_play_json=$([ -n "$PLAY_STORE_SERVICE_ACCOUNT_JSON" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      - name: Decode Firebase google-services.json
-        if: steps.secrets_check.outputs.has_google_services == 'true'
+      - name: Ensure Firebase google-services.json for Gradle
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
-        run: echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          elif [ ! -f android/app/google-services.json ]; then
+            node -e '
+              const fs = require("fs");
+              fs.writeFileSync("android/app/google-services.json", JSON.stringify({
+                project_info: {
+                  project_number: "214808449258",
+                  project_id: "celestial-nuance-pg33w",
+                  storage_bucket: "celestial-nuance-pg33w.firebasestorage.app"
+                },
+                client: [{
+                  client_info: {
+                    mobilesdk_app_id: "1:214808449258:android:1a2b3c4d5e6f7a8b9c0d1e",
+                    android_client_info: { package_name: "com.nexusnative.app" }
+                  },
+                  oauth_client: [],
+                  api_key: [{ current_key: "ci-placeholder-api-key" }],
+                  services: { appinvite_service: { other_platform_oauth_client: [] } }
+                }],
+                configuration_version: "1"
+              }, null, 2));
+            '
+          fi
 
       - name: Prepare Android Signing Keystore
         env:
