@@ -114,9 +114,20 @@ jobs:
       - name: Decode Firebase google-services.json (if secret provided)
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          INPUT_APP_ID: ${{ inputs.application_id }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          else
+            node -e '
+              const fs = require("fs");
+              const p = "android/app/google-services.json";
+              const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
+              if (cfg.client?.[0]?.client_info?.android_client_info) {
+                cfg.client[0].client_info.android_client_info.package_name = process.env.INPUT_APP_ID;
+                fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
+              }
+            '
           fi
 
       - name: Prepare Android Signing Keystore

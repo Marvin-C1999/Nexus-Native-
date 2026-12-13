@@ -1,0 +1,12 @@
+node_modules/
+.jso/
+android/.gradle/
+android/app/build/
+android/build/
+android/app/release.keystore
+ios/Pods/
+ios/build/
+ios/*.xcodeproj/
+ios/*.xcworkspace/
+*.log
+.DS_Store

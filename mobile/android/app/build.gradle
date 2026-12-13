@@ -59,7 +59,7 @@ android {
         }
         release {
             def ksPath = System.getenv("ANDROID_KEYSTORE_PATH") ?: findProperty("NEXUS_UPLOAD_STORE_FILE")
-            if (ksPath != null && file(ksPath).exists()) {
+            if (ksPath != null && !ksPath.toString().trim().isEmpty() && file(ksPath).isFile()) {
                 storeFile file(ksPath)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: findProperty("NEXUS_UPLOAD_STORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: findProperty("NEXUS_UPLOAD_KEY_ALIAS")
