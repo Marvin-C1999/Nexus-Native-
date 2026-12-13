@@ -1,0 +1,88 @@
+name: iOS Production IPA & App Store Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish_to_app_store:
+        description: "Upload IPA to TestFlight / App Store Connect"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+jobs:
+  build-ios-release:
+    runs-on: macos-14
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Ruby for Fastlane & CocoaPods
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: mobile
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Install React Native dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Decode GoogleService-Info.plist (if secret provided)
+        if: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 != '' }}
+        run: echo "${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}" | base64 --decode > ios/NexusNative/GoogleService-Info.plist
+
+      - name: Generate Xcode Project & Install CocoaPods
+        run: |
+          cd ios
+          xcodegen generate
+          pod install --repo-update
+
+      - name: Build Unsigned Release Archive (No Apple Signing Secrets)
+        if: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 == '' }}
+        env:
+          NODE_ENV: production
+        run: |
+          cd ios
+          xcodebuild \
+            -workspace NexusNative.xcworkspace \
+            -scheme NexusNative \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/NexusNative.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Upload iOS Archive Artifact
+        if: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexusNative-ios-xcarchive
+          path: mobile/ios/build/NexusNative.xcarchive
+
+      - name: Build Signed IPA & Upload to App Store Connect
+        if: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 != '' }}
+        env:
+          NODE_ENV: production
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          PUBLISH_APP_STORE: ${{ inputs.publish_to_app_store }}
+        run: |
+          bundle exec fastlane ios build_and_publish

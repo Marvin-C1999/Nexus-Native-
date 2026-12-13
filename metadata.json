@@ -1,0 +1,6 @@
+{
+  "name": "NexusNative",
+  "description": "Production bare React Native Android & iOS workspace with native security bridges, ProGuard hardening, GitHub Actions CI/CD, and real-time Firebase sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

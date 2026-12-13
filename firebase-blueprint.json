@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Non-PII public profile preferences displayed in the navigation drawer and profile view.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "avatarPreset": {
+          "type": "string",
+          "enum": ["indigo", "emerald", "amber", "slate"]
+        },
+        "pushEnabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "avatarPreset", "pushEnabled", "updatedAt"]
+    },
+    "UserPrivateSettings": {
+      "title": "UserPrivateSettings",
+      "description": "PII-isolated user device token, email, and notification topic subscriptions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "fcmToken": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "topics": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "topics", "updatedAt"]
+    },
+    "SyncItem": {
+      "title": "SyncItem",
+      "description": "Real-time cross-platform synced workspace item across Android, iOS, and Web.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed", "archived"]
+        },
+        "platformSource": {
+          "type": "string",
+          "enum": ["android", "ios", "web"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "title", "details", "priority", "status", "platformSource", "createdAt", "updatedAt"]
+    },
+    "PushAlert": {
+      "title": "PushAlert",
+      "description": "Push notification log entry triggered via FCM or local native bridge.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["sync", "security", "release"]
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "title", "body", "channel", "read", "createdAt"]
+    },
+    "BuildProfile": {
+      "title": "BuildProfile",
+      "description": "Saved Android Studio / Gradle APK compiler preset synchronized across mobile and web.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "applicationId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$"
+        },
+        "versionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "versionCode": {
+          "type": "integer"
+        },
+        "buildType": {
+          "type": "string",
+          "enum": ["release", "debug"]
+        },
+        "outputFormat": {
+          "type": "string",
+          "enum": ["apk", "aab", "both"]
+        },
+        "abiTargets": {
+          "type": "string",
+          "enum": ["arm64-v8a", "armeabi-v7a,arm64-v8a", "armeabi-v7a,arm64-v8a,x86_64"]
+        },
+        "minifyProguard": {
+          "type": "boolean"
+        },
+        "jsObfuscation": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "appName",
+        "applicationId",
+        "versionName",
+        "versionCode",
+        "buildType",
+        "outputFormat",
+        "abiTargets",
+        "minifyProguard",
+        "jsObfuscation",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/public/profile": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Owner-managed non-PII user profile preferences."
+    },
+    "/users/{userId}/private/settings": {
+      "schema": { "$ref": "#/entities/UserPrivateSettings" },
+      "description": "Owner-only PII settings including email, FCM token, and topic subscriptions."
+    },
+    "/syncItems/{itemId}": {
+      "schema": { "$ref": "#/entities/SyncItem" },
+      "description": "Owner-scoped real-time synchronized tasks and operational items."
+    },
+    "/pushAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/PushAlert" },
+      "description": "Owner-scoped push notification alert log."
+    },
+    "/buildProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/BuildProfile" },
+      "description": "Owner-scoped APK build presets for Android Studio Gradle compiler."
+    }
+  }
+}

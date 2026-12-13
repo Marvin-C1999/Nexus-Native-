@@ -1,0 +1,3 @@
+app_identifier("com.nexusnative.app")
+package_name("com.nexusnative.app")
+json_key_file("fastlane/play-store-key.json")

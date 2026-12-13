@@ -1,0 +1,28 @@
+name: NexusNative
+options:
+  bundleIdPrefix: com.nexusnative
+  deploymentTarget:
+    iOS: "15.1"
+settings:
+  base:
+    PRODUCT_BUNDLE_IDENTIFIER: com.nexusnative.app
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    SWIFT_OBJC_BRIDGING_HEADER: NexusNative/NexusNative-Bridging-Header.h
+    ENABLE_BITCODE: NO
+    CODE_SIGN_ENTITLEMENTS: NexusNative/NexusNative.entitlements
+targets:
+  NexusNative:
+    type: application
+    platform: iOS
+    sources:
+      - path: NexusNative
+    info:
+      path: NexusNative/Info.plist
+    entitlements:
+      path: NexusNative/NexusNative.entitlements
+      properties:
+        aps-environment: production
+    dependencies:
+      - sdk: UserNotifications.framework

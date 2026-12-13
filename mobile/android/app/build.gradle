@@ -1,0 +1,103 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+apply plugin: "com.google.gms.google-services"
+
+react {
+    autolinkLibrariesWithApp()
+}
+
+def enableProguardInReleaseBuilds = (findProperty("NEXUS_MINIFY_PROGUARD") ?: "true").toBoolean()
+def enableShrinkResources = (findProperty("NEXUS_MINIFY_PROGUARD") ?: "true").toBoolean()
+def targetAppId = findProperty("NEXUS_APP_ID") ?: "com.nexusnative.app"
+def targetVersionCode = (findProperty("NEXUS_VERSION_CODE") ?: "1").toInteger()
+def targetVersionName = findProperty("NEXUS_VERSION_NAME") ?: "1.0.0"
+def targetAbiFilters = (findProperty("NEXUS_ABI_FILTERS") ?: "armeabi-v7a,arm64-v8a,x86_64")
+    .split(",")
+    .collect { it.trim() }
+    .findAll { !it.isEmpty() }
+def jscFlavor = 'org.webkit:android-jsc:+'
+
+android {
+    ndkVersion rootProject.ext.ndkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    compileSdk rootProject.ext.compileSdkVersion
+
+    namespace "com.nexusnative.app"
+    defaultConfig {
+        applicationId targetAppId
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode targetVersionCode
+        versionName targetVersionName
+        multiDexEnabled true
+
+        ndk {
+            abiFilters.addAll(targetAbiFilters)
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags "-O2 -fvisibility=hidden -fstack-protector-strong"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+            version "3.22.1"
+        }
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        release {
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH") ?: findProperty("NEXUS_UPLOAD_STORE_FILE")
+            if (ksPath != null && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: findProperty("NEXUS_UPLOAD_STORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: findProperty("NEXUS_UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: findProperty("NEXUS_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            signingConfig signingConfigs.release.storeFile != null ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources enableShrinkResources
+            debuggable false
+            jniDebuggable false
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ["META-INF/LICENSE*", "META-INF/NOTICE*"]
+        }
+    }
+}
+
+dependencies {
+    implementation("com.facebook.react:react-android")
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
+
+    if (hermesEnabled.toBoolean()) {
+        implementation("com.facebook.react:hermes-android")
+    } else {
+        implementation jscFlavor
+    }
+}

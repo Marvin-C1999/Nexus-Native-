@@ -1,0 +1,217 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all paths unless explicitly matched.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserPublicProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'avatarPreset', 'pushEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'bio', 'avatarPreset', 'pushEnabled', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 240))
+        && data.avatarPreset is string && data.avatarPreset in ['indigo', 'emerald', 'amber', 'slate']
+        && data.pushEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateSettings(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'topics', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'fcmToken', 'topics', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 160
+        && (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512))
+        && data.topics is list && data.topics.size() <= 10
+        && (data.topics.size() == 0 || (data.topics[0] is string && data.topics[0].size() <= 40))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncItem(data, itemId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'details', 'priority', 'status', 'platformSource', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'details', 'priority', 'status', 'platformSource', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == itemId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.details is string && data.details.size() <= 500
+        && data.priority is string && data.priority in ['low', 'medium', 'high']
+        && data.status is string && data.status in ['active', 'completed', 'archived']
+        && data.platformSource is string && data.platformSource in ['android', 'ios', 'web']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPushAlert(data, alertId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'body', 'channel', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'body', 'channel', 'read', 'createdAt'])
+        && data.id is string && data.id == alertId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 300
+        && data.channel is string && data.channel in ['sync', 'security', 'release']
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    // Connection health check doc (read-only ping)
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // User public profile (non-PII)
+    match /users/{userId}/public/profile {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'avatarPreset', 'pushEnabled', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+
+    // User private settings (PII isolated)
+    match /users/{userId}/private/settings {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPrivateSettings(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPrivateSettings(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'fcmToken', 'topics', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+    }
+
+    // Real-time synced items
+    match /syncItems/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidSyncItem(incoming(), itemId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidSyncItem(incoming(), itemId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'archived'
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'details', 'priority', 'status', 'platformSource', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Push alert log entries
+    match /pushAlerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidPushAlert(incoming(), alertId)
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidPushAlert(incoming(), alertId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isVerifiedUser() && isValidId(alertId) && existing().ownerId == request.auth.uid;
+    }
+
+    function isValidBuildProfile(data, profileId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'appName', 'applicationId', 'versionName',
+          'versionCode', 'buildType', 'outputFormat', 'abiTargets',
+          'minifyProguard', 'jsObfuscation', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'appName', 'applicationId', 'versionName',
+          'versionCode', 'buildType', 'outputFormat', 'abiTargets',
+          'minifyProguard', 'jsObfuscation', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == profileId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60
+        && data.applicationId is string && data.applicationId.size() >= 3 && data.applicationId.size() <= 120
+        && data.applicationId.matches('^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$')
+        && data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 30
+        && data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 99999999
+        && data.buildType is string && data.buildType in ['release', 'debug']
+        && data.outputFormat is string && data.outputFormat in ['apk', 'aab', 'both']
+        && data.abiTargets is string && data.abiTargets in ['arm64-v8a', 'armeabi-v7a,arm64-v8a', 'armeabi-v7a,arm64-v8a,x86_64']
+        && data.minifyProguard is bool
+        && data.jsObfuscation is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Saved APK build presets
+    match /buildProfiles/{profileId} {
+      allow get: if isSignedIn() && isValidId(profileId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(profileId)
+        && isValidBuildProfile(incoming(), profileId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(profileId)
+        && isValidBuildProfile(incoming(), profileId)
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'appName', 'applicationId', 'versionName', 'versionCode',
+          'buildType', 'outputFormat', 'abiTargets',
+          'minifyProguard', 'jsObfuscation', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(profileId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
