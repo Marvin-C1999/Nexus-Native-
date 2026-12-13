@@ -17,6 +17,8 @@ set_target_properties(nexus_shield PROPERTIES
 
 find_library(log-lib log)
 
+target_link_options(nexus_shield PRIVATE "-Wl,-z,max-page-size=16384")
+
 target_link_libraries(
     nexus_shield
     ${log-lib}

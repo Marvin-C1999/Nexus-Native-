@@ -90,12 +90,12 @@ jobs:
 
           SDKMANAGER="$ANDROID_SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
           (yes || true) | "$SDKMANAGER" --licenses > /dev/null
-          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
 
-      - name: Setup Gradle 8.10.2
+      - name: Setup Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.10.2"
+          gradle-version: "8.11.1"
 
       - name: Install React Native dependencies
         run: npm install --legacy-peer-deps
@@ -167,7 +167,7 @@ jobs:
       - name: Generate Gradle Wrapper
         run: |
           cd android
-          gradle wrapper --gradle-version 8.10.2
+          gradle wrapper --gradle-version 8.11.1
           chmod +x gradlew
 
       - name: Run Gradle Native & React Native Build
@@ -202,17 +202,39 @@ jobs:
             --no-daemon \
             --stacktrace
 
-      - name: Verify Compiled APK Signature & Alignment (v1 + v2)
+      - name: Verify Compiled APK Signature & 16KB Alignment (v1 + v2 + v3)
         if: inputs.output_format != 'aab'
         run: |
           APKSIGNER="$(find ${ANDROID_HOME}/build-tools -name apksigner | sort -V | tail -n 1)"
+          ZIPALIGN="$(find ${ANDROID_HOME}/build-tools -name zipalign | sort -V | tail -n 1)"
+          READELF="$(find ${ANDROID_HOME}/ndk -name llvm-readelf | head -n 1)"
           APK_FILE="$(find android/app/build/outputs/apk -name '*.apk' | head -n 1)"
           echo "Verifying APK: $APK_FILE"
           ls -lh "$APK_FILE"
+
           VERIFY_OUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_FILE")"
           echo "$VERIFY_OUT"
           echo "$VERIFY_OUT" | grep -q "Verified using v1 scheme (JAR signing): true"
           echo "$VERIFY_OUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+          echo "$VERIFY_OUT" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
+
+          "$ZIPALIGN" -c -P 16 -v 4 "$APK_FILE"
+
+          TMP_DIR="$(mktemp -d)"
+          unzip -q "$APK_FILE" "lib/*" -d "$TMP_DIR" || true
+          if [ -n "$READELF" ] && [ -d "$TMP_DIR/lib" ]; then
+            for so in $(find "$TMP_DIR/lib" -path "*/arm64-v8a/*.so" -o -path "*/x86_64/*.so"); do
+              aligns="$("$READELF" -l "$so" | awk '/^[[:space:]]*LOAD[[:space:]]/{if (NF >= 8) {print $NF} else {getline; print $NF}}' | tr '\n' ' ')"
+              echo "ELF LOAD align for ${so#$TMP_DIR/}: $aligns"
+            done
+            for custom_so in $(find "$TMP_DIR/lib" -name "libnexus_shield.so" \( -path "*/arm64-v8a/*" -o -path "*/x86_64/*" \)); do
+              if "$READELF" -l "$custom_so" | awk '/^[[:space:]]*LOAD[[:space:]]/{if (NF >= 8) {print $NF} else {getline; print $NF}}' | grep -vqE '^0x0*(4000|10000)$'; then
+                echo "ERROR: $custom_so is not 16KB ELF-aligned!"
+                exit 1
+              fi
+            done
+          fi
+          rm -rf "$TMP_DIR"
 
       - name: Upload Compiled APK & Mapping Artifacts
         uses: actions/upload-artifact@v4

@@ -21,13 +21,13 @@ def jscFlavor = 'org.webkit:android-jsc:+'
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
-    compileSdk rootProject.ext.compileSdkVersion
+    compileSdk = 36
 
     namespace "com.nexusnative.app"
     defaultConfig {
         applicationId targetAppId
-        minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
+        minSdk = 24
+        targetSdk = 36
         versionCode targetVersionCode
         versionName targetVersionName
         multiDexEnabled true
@@ -39,6 +39,9 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags "-O2 -fvisibility=hidden -fstack-protector-strong"
+                arguments "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                          "-DCMAKE_MODULE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                          "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
             }
         }
     }
@@ -89,6 +92,9 @@ android {
     }
 
     packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += ["META-INF/LICENSE*", "META-INF/NOTICE*"]
         }
