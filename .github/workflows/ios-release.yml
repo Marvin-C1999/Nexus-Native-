@@ -42,9 +42,20 @@ jobs:
       - name: Install React Native dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Decode GoogleService-Info.plist (if secret provided)
-        if: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 != '' }}
-        run: echo "${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}" | base64 --decode > ios/NexusNative/GoogleService-Info.plist
+      - name: Check configured iOS secrets
+        id: ios_secrets
+        env:
+          GOOGLE_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        run: |
+          echo "has_google_plist=$([ -n "$GOOGLE_PLIST" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "has_asc_key=$([ -n "$ASC_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Decode GoogleService-Info.plist
+        if: steps.ios_secrets.outputs.has_google_plist == 'true'
+        env:
+          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: echo "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > ios/NexusNative/GoogleService-Info.plist
 
       - name: Generate Xcode Project & Install CocoaPods
         run: |
@@ -53,7 +64,7 @@ jobs:
           pod install --repo-update
 
       - name: Build Unsigned Release Archive (No Apple Signing Secrets)
-        if: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 == '' }}
+        if: steps.ios_secrets.outputs.has_asc_key == 'false'
         env:
           NODE_ENV: production
         run: |
@@ -68,14 +79,14 @@ jobs:
             archive
 
       - name: Upload iOS Archive Artifact
-        if: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 == '' }}
+        if: steps.ios_secrets.outputs.has_asc_key == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: NexusNative-ios-xcarchive
           path: mobile/ios/build/NexusNative.xcarchive
 
       - name: Build Signed IPA & Upload to App Store Connect
-        if: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 != '' }}
+        if: steps.ios_secrets.outputs.has_asc_key == 'true'
         env:
           NODE_ENV: production
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
