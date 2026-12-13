@@ -19,7 +19,7 @@ def targetAbiFilters = (findProperty("NEXUS_ABI_FILTERS") ?: "armeabi-v7a,arm64-
 def jscFlavor = 'org.webkit:android-jsc:+'
 
 android {
-    ndkVersion rootProject.ext.ndkVersion
+    ndkVersion = "27.0.12077973"
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk = 36
 
@@ -27,7 +27,7 @@ android {
     defaultConfig {
         applicationId targetAppId
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 35
         versionCode targetVersionCode
         versionName targetVersionName
         multiDexEnabled true
@@ -39,7 +39,9 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags "-O2 -fvisibility=hidden -fstack-protector-strong"
-                arguments "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                          "-DANDROID_PAGE_SIZE_AGNOSTIC=ON",
+                          "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
                           "-DCMAKE_MODULE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
                           "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
             }
@@ -93,7 +95,7 @@ android {
 
     packagingOptions {
         jniLibs {
-            useLegacyPackaging = true
+            useLegacyPackaging = false
         }
         resources {
             excludes += ["META-INF/LICENSE*", "META-INF/NOTICE*"]

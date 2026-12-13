@@ -90,7 +90,7 @@ jobs:
 
           SDKMANAGER="$ANDROID_SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
           (yes || true) | "$SDKMANAGER" --licenses > /dev/null
-          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
 
       - name: Setup Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
@@ -178,6 +178,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          rm -rf android/.cxx android/app/.cxx android/app/build node_modules/react-native-reanimated/android/.cxx
           cd android
           GRADLE_TASKS=""
           if [ "${{ inputs.build_type }}" = "debug" ]; then
@@ -227,7 +228,7 @@ jobs:
               aligns="$("$READELF" -l "$so" | awk '/^[[:space:]]*LOAD[[:space:]]/{if (NF >= 8) {print $NF} else {getline; print $NF}}' | tr '\n' ' ')"
               echo "ELF LOAD align for ${so#$TMP_DIR/}: $aligns"
             done
-            for custom_so in $(find "$TMP_DIR/lib" -name "libnexus_shield.so" \( -path "*/arm64-v8a/*" -o -path "*/x86_64/*" \)); do
+            for custom_so in $(find "$TMP_DIR/lib" \( -name "libnexus_shield.so" -o -name "libreanimated.so" -o -name "libworklets.so" \) \( -path "*/arm64-v8a/*" -o -path "*/x86_64/*" \)); do
               if "$READELF" -l "$custom_so" | awk '/^[[:space:]]*LOAD[[:space:]]/{if (NF >= 8) {print $NF} else {getline; print $NF}}' | grep -vqE '^0x0*(4000|10000)$'; then
                 echo "ERROR: $custom_so is not 16KB ELF-aligned!"
                 exit 1

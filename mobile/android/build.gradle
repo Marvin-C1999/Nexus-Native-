@@ -3,8 +3,8 @@ buildscript {
         buildToolsVersion = "36.0.0"
         minSdkVersion = 24
         compileSdkVersion = 36
-        targetSdkVersion = 36
-        ndkVersion = "27.1.12297006"
+        targetSdkVersion = 35
+        ndkVersion = "27.0.12077973"
         kotlinVersion = "1.9.24"
     }
     repositories {
@@ -16,6 +16,33 @@ buildscript {
         classpath("com.facebook.react:react-native-gradle-plugin")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
         classpath("com.google.gms:google-services:4.4.2")
+    }
+}
+
+subprojects { subproject ->
+    subproject.plugins.withId("com.android.application") {
+        subproject.android {
+            ndkVersion = "27.0.12077973"
+            packagingOptions {
+                jniLibs {
+                    useLegacyPackaging = false
+                }
+            }
+        }
+    }
+    subproject.plugins.withId("com.android.library") {
+        subproject.android {
+            ndkVersion = "27.0.12077973"
+            defaultConfig {
+                externalNativeBuild {
+                    cmake {
+                        arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                                  "-DANDROID_PAGE_SIZE_AGNOSTIC=ON",
+                                  "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
+                    }
+                }
+            }
+        }
     }
 }
 
